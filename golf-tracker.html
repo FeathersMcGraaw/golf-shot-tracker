@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Shots Lost Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4f1ec;
+    --surface: #ffffff;
+    --surface2: #ede9e1;
+    --border: #d8d2c7;
+    --border-strong: #b0b0b0;
+    --text: #1c1a17;
+    --text-mid: #5a5650;
+    --text-light: #9a9490;
+    --accent: #2e6b3e;
+    --accent-light: #e8f2eb;
+    --accent2: #c8491a;
+    --accent2-light: #fdf0eb;
+    --shadow-sm: 0 1px 4px rgba(28,26,23,0.08);
+    --r: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 15px;
+  }
+
+  .app { max-width: 430px; margin: 0 auto; min-height: 100vh; }
+
+  .screen { display: none; flex-direction: column; min-height: 100vh; animation: fadeUp 0.25s ease; }
+  .screen.active { display: flex; }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+  .scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 40px; }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  /* TOP BAR */
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 48px 16px 10px;
+    display: flex; align-items: center; gap: 10px;
+    position: sticky; top: 0; z-index: 10;
+  }
+  .topbar-back {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--bg); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0; transition: background 0.15s;
+  }
+  .topbar-back:active { background: var(--surface2); }
+  .topbar-back svg { width: 16px; height: 16px; stroke: var(--text); fill: none; stroke-width: 2.5; }
+  .topbar-info { flex: 1; min-width: 0; }
+  .topbar-title { font-family: 'Libre Baskerville', serif; font-size: 18px; font-weight: 700; color: var(--text); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar-sub { font-size: 11px; color: var(--text-light); margin-top: 1px; }
+
+  /* HOME */
+  .home-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 48px 20px 14px; }
+  .home-title { font-family: 'Libre Baskerville', serif; font-size: 22px; font-weight: 700; color: var(--text); line-height: 1.2; }
+
+  /* BUTTONS */
+  .btn { display: block; width: 100%; padding: 15px 20px; border-radius: var(--r); border: none; cursor: pointer; font-family: 'Outfit', sans-serif; font-size: 15px; font-weight: 600; transition: all 0.15s; text-align: center; }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:active { background: #235530; }
+  .btn-secondary { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); font-weight: 500; }
+  .btn-secondary:active { background: var(--surface2); }
+  .btn-danger { background: var(--accent2-light); color: var(--accent2); border: 1.5px solid #f0c4b4; font-weight: 500; }
+  .btn-row { padding: 20px 20px 0; display: flex; flex-direction: column; gap: 10px; }
+
+  /* SECTION HEADING */
+  .section-head { padding: 20px 20px 8px; }
+  .section-title { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-light); }
+
+  /* ROUNDS LIST */
+  .rounds-wrap { padding: 0 20px; display: flex; flex-direction: column; gap: 8px; }
+  .round-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: all 0.15s; box-shadow: var(--shadow-sm); }
+  .round-card:active { background: var(--surface2); transform: scale(0.99); }
+  .round-card-name { font-weight: 600; font-size: 15px; color: var(--text); margin-bottom: 2px; }
+  .round-card-date { font-size: 12px; color: var(--text-light); }
+  .round-card-num { font-family: 'Libre Baskerville', serif; font-size: 28px; font-weight: 700; color: var(--accent); line-height: 1; text-align: right; }
+  .round-card-lbl { font-size: 11px; color: var(--text-light); text-align: right; }
+  .empty-state { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 36px 20px; text-align: center; color: var(--text-light); font-size: 14px; line-height: 1.6; }
+
+  /* INPUT */
+  .field-wrap { padding: 20px 20px 0; }
+  .field-label { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-light); margin-bottom: 8px; display: block; }
+  .field-input { width: 100%; padding: 14px 16px; background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--r); color: var(--text); font-family: 'Outfit', sans-serif; font-size: 16px; outline: none; transition: border-color 0.2s; -webkit-appearance: none; }
+  .field-input:focus { border-color: var(--accent); }
+  .field-input::placeholder { color: var(--text-light); }
+  input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
+
+  /* HOLE PROGRESS */
+  .progress-wrap { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; }
+  .progress-track { display: flex; gap: 3px; }
+  .progress-pip { flex: 1; height: 5px; border-radius: 3px; background: var(--surface2); transition: background 0.3s; }
+  .progress-pip.done { background: var(--accent); opacity: 0.4; }
+  .progress-pip.current { background: var(--accent); opacity: 1; }
+
+  /* HOLE HERO */
+  .hole-hero { padding: 18px 20px 12px; display: flex; align-items: baseline; gap: 8px; }
+  .hole-num { font-family: 'Libre Baskerville', serif; font-size: 60px; font-weight: 700; color: var(--text); line-height: 1; }
+  .hole-of { font-size: 18px; color: var(--text-light); font-weight: 300; }
+
+  /* REASONS */
+  .reasons-wrap { padding: 0 20px 16px; }
+  .reasons-label { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-light); margin-bottom: 10px; }
+  .reasons-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .reason-btn {
+    background: var(--surface); border: 1.5px solid var(--border); border-radius: 12px;
+    padding: 13px 10px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; text-align: center; transition: all 0.15s;
+    min-height: 52px; box-shadow: var(--shadow-sm);
+  }
+  .reason-btn:active { transform: scale(0.96); }
+  .reason-btn.selected { background: var(--accent-light); border-color: var(--accent); }
+  .reason-btn.none-btn.selected { background: var(--surface2); border-color: var(--border-strong); }
+  .r-label { font-size: 12px; font-weight: 500; color: var(--text-mid); line-height: 1.3; }
+  .reason-btn.selected .r-label { color: var(--accent); font-weight: 600; }
+  .reason-btn.none-btn.selected .r-label { color: var(--text); font-weight: 600; }
+  .r-tick { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 9px; display: flex; align-items: center; justify-content: center; }
+  .reason-btn.none-btn .r-tick { background: var(--border-strong); }
+
+  /* HOLE NAV */
+  .hole-nav { padding: 0 20px 32px; display: flex; gap: 10px; }
+  .hole-nav .btn { flex: 1; }
+
+  /* SUMMARY */
+  .summary-hero { background: var(--surface); border-bottom: 1px solid var(--border); padding: 24px 20px; display: flex; align-items: center; justify-content: space-between; }
+  .summary-big { font-family: 'Libre Baskerville', serif; font-size: 56px; font-weight: 700; color: var(--accent); line-height: 1; }
+  .summary-big-lbl { font-size: 14px; color: var(--text-mid); margin-top: 4px; }
+  .summary-date { font-size: 12px; color: var(--text-light); text-align: right; }
+
+  .bars-wrap { padding: 0 20px; }
+  .bar-item { margin-bottom: 12px; }
+  .bar-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+  .bar-name { font-size: 13px; font-weight: 500; color: var(--text); }
+  .bar-count { font-family: 'Libre Baskerville', serif; font-size: 18px; font-weight: 700; color: var(--accent); }
+  .bar-track { height: 7px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; background: var(--accent); transition: width 0.7s cubic-bezier(0.4,0,0.2,1); }
+
+  .breakdown-wrap { padding: 0 20px 24px; }
+  .bd-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); align-items: flex-start; }
+  .bd-num { font-family: 'Libre Baskerville', serif; font-size: 15px; font-weight: 700; color: var(--text-light); min-width: 26px; padding-top: 3px; }
+  .bd-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .bd-tag { font-size: 11.5px; font-weight: 500; padding: 3px 10px; background: var(--accent-light); color: var(--accent); border-radius: 20px; }
+  .bd-tag.none-tag { background: var(--accent2-light); color: var(--accent2); }
+  .bd-clean { font-size: 13px; color: var(--text-light); font-style: italic; padding-top: 3px; }
+
+  /* TRENDS */
+  .trend-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); margin-bottom: 10px; padding: 16px 18px; cursor: pointer; transition: all 0.15s; box-shadow: var(--shadow-sm); }
+  .trend-card:active { background: var(--surface2); }
+  .trend-date { font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text-light); margin-bottom: 3px; }
+  .trend-name { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 10px; }
+  .trend-name span { color: var(--accent); }
+  .mini-bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .mini-label { font-size: 11px; color: var(--text-mid); width: 124px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-track { flex: 1; height: 5px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .mini-fill { height: 100%; border-radius: 3px; background: var(--accent); }
+  .mini-count { font-size: 11px; font-weight: 600; color: var(--accent); min-width: 16px; text-align: right; }
+  .trends-wrap { padding: 0 20px 32px; }
+
+  .swipe-hint { font-size: 11px; color: var(--text-light); text-align: center; padding: 0 20px 8px; }
+  .divider { height: 1px; background: var(--border); margin: 8px 20px 0; }
+  .action-wrap { padding: 20px 20px 0; display: flex; flex-direction: column; gap: 10px; }
+
+  /* MODAL */
+  #modal-overlay {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(28,26,23,0.55);
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+    backdrop-filter: blur(2px);
+  }
+  #modal-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 24px 20px 20px;
+    width: 100%; max-width: 340px;
+    box-shadow: 0 8px 32px rgba(28,26,23,0.2);
+  }
+  #modal-title { font-family: 'Libre Baskerville', serif; font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  #modal-body { font-size: 14px; color: var(--text-mid); line-height: 1.5; margin-bottom: 20px; }
+  #modal-btns { display: flex; gap: 10px; }
+  #modal-btns .btn { flex: 1; padding: 13px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HOME -->
+  <div class="screen active" id="screen-home">
+    <div class="home-header">
+      <div class="home-title">Shots Lost Tracker</div>
+    </div>
+    <div class="scroll">
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="showScreen('screen-new-round')">+ Start New Round</button>
+        <button class="btn btn-secondary" onclick="showTrends()">📊 View Trends</button>
+      </div>
+      <div class="section-head"><span class="section-title">Recent Rounds</span></div>
+      <div class="rounds-wrap" id="rounds-list">
+        <div class="empty-state">No rounds yet.<br>Tap <strong>Start New Round</strong> above.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW ROUND -->
+  <div class="screen" id="screen-new-round">
+    <div class="topbar">
+      <div class="topbar-back" onclick="showScreen('screen-home')">
+        <svg viewBox="0 0 24 24"><polyline points="15,18 9,12 15,6"/></svg>
+      </div>
+      <div class="topbar-info">
+        <div class="topbar-title">New Round</div>
+        <div class="topbar-sub">Give this round a name</div>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="field-wrap">
+        <label class="field-label">Round Name</label>
+        <input class="field-input" id="round-name-input" type="text" placeholder="e.g. Saturday AM, Club Medal…" maxlength="40" autocomplete="off">
+      </div>
+      <div class="field-wrap">
+        <label class="field-label">Date</label>
+        <input class="field-input" id="round-date-input" type="date">
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="startRound()">Start Round →</button>
+        <button class="btn btn-secondary" onclick="showScreen('screen-home')">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOLE -->
+  <div class="screen" id="screen-hole">
+    <div class="topbar">
+      <div class="topbar-back" onclick="confirmLeave()">
+        <svg viewBox="0 0 24 24"><polyline points="15,18 9,12 15,6"/></svg>
+      </div>
+      <div class="topbar-info">
+        <div class="topbar-title" id="hole-round-name">Round</div>
+        <div class="topbar-sub" id="hole-sub">Hole 1 of 18</div>
+      </div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-track" id="progress-pips"></div>
+    </div>
+    <div class="scroll">
+      <div class="hole-hero">
+        <div class="hole-num" id="hole-num">1</div>
+        <div class="hole-of">/ 18</div>
+      </div>
+      <div class="swipe-hint">← swipe to navigate holes →</div>
+      <div class="reasons-wrap">
+        <div class="reasons-label">Why did you lose shots?</div>
+        <div class="reasons-grid" id="reasons-grid"></div>
+      </div>
+      <div class="hole-nav">
+        <button class="btn btn-secondary" id="btn-prev" onclick="prevHole()" style="display:none">← Back</button>
+        <button class="btn btn-primary" id="btn-next" onclick="nextHole()">Next Hole →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="screen" id="screen-summary">
+    <div class="topbar">
+      <div class="topbar-back" onclick="showScreen('screen-home')">
+        <svg viewBox="0 0 24 24"><polyline points="15,18 9,12 15,6"/></svg>
+      </div>
+      <div class="topbar-info">
+        <div class="topbar-title" id="sum-title">Summary</div>
+        <div class="topbar-sub">Round complete</div>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="summary-hero">
+        <div>
+          <div class="summary-big" id="sum-total">0</div>
+          <div class="summary-big-lbl">total shots lost</div>
+        </div>
+        <div class="summary-date" id="sum-date"></div>
+      </div>
+      <div class="section-head"><span class="section-title">By Reason</span></div>
+      <div class="bars-wrap" id="sum-bars"></div>
+      <div class="divider"></div>
+      <div class="section-head"><span class="section-title">Hole by Hole</span></div>
+      <div class="breakdown-wrap" id="sum-breakdown"></div>
+      <div class="action-wrap">
+        <button class="btn btn-secondary" onclick="showScreen('screen-home')">← Back to Home</button>
+        <button class="btn btn-danger" onclick="deleteRound()">Delete This Round</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRENDS -->
+  <div class="screen" id="screen-trends">
+    <div class="topbar">
+      <div class="topbar-back" onclick="showScreen('screen-home')">
+        <svg viewBox="0 0 24 24"><polyline points="15,18 9,12 15,6"/></svg>
+      </div>
+      <div class="topbar-info">
+        <div class="topbar-title">Trends</div>
+        <div class="topbar-sub" id="trends-sub">All rounds</div>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="section-head"><span class="section-title">Overall Weaknesses</span></div>
+      <div class="bars-wrap" id="trends-overall" style="padding-bottom:8px;"></div>
+      <div class="divider"></div>
+      <div class="section-head"><span class="section-title">Round History</span></div>
+      <div class="trends-wrap" id="trends-rounds"></div>
+    </div>
+  </div>
+
+<!-- MODAL -->
+<div id="modal-overlay" style="display:none" onclick="closeModal()">
+  <div id="modal-box" onclick="event.stopPropagation()">
+    <div id="modal-title"></div>
+    <div id="modal-body"></div>
+    <div id="modal-btns">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-danger" id="modal-confirm-btn">Confirm</button>
+    </div>
+  </div>
+</div>
+
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+
+var REASONS = [
+  { id:'tee',          label:'Tee Shot'            },
+  { id:'miss_app',     label:'Missed Approach'     },
+  { id:'duff_app',     label:'Duffed Approach'     },
+  { id:'bad_chip',     label:'Bad Chip'            },
+  { id:'missed_short', label:'Missed Short Putt'   },
+  { id:'lag_putt',     label:'Bad Lag Putt'        },
+  { id:'stupid',       label:'Stupid Shot Attempt' }
+];
+var NONE_ID = '__none__';
+var rounds = [];
+var cur = null, holeIdx = 0, viewId = null;
+var modalCallback = null;
+
+/* ── STORAGE ── */
+function save() {
+  try { localStorage.setItem('gf_v3', JSON.stringify(rounds)); } catch(e) {}
+}
+function load() {
+  try { var d = localStorage.getItem('gf_v3'); return d ? JSON.parse(d) : []; } catch(e) { return []; }
+}
+
+/* ── BOOT ── */
+rounds = load();
+renderHome();
+
+/* ── SCREENS ── */
+function showScreen(id) {
+  var screens = document.querySelectorAll('.screen');
+  for (var i = 0; i < screens.length; i++) screens[i].classList.remove('active');
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+  if (id === 'screen-new-round') {
+    var t = new Date();
+    var yyyy = t.getFullYear();
+    var mm = String(t.getMonth() + 1).padStart(2, '0');
+    var dd = String(t.getDate()).padStart(2, '0');
+    document.getElementById('round-date-input').value = yyyy + '-' + mm + '-' + dd;
+  }
+}
+
+function shotTotal(r) {
+  var total = 0;
+  for (var i = 0; i < r.holes.length; i++) {
+    var h = r.holes[i] || [];
+    for (var j = 0; j < h.length; j++) { if (h[j] !== NONE_ID) total++; }
+  }
+  return total;
+}
+
+/* ── HOME ── */
+function renderHome() {
+  var el = document.getElementById('rounds-list');
+  if (!rounds.length) {
+    el.innerHTML = '<div class="empty-state">No rounds yet.<br>Tap <strong>Start New Round</strong> above.</div>';
+    return;
+  }
+  var html = '';
+  var rev = rounds.slice().reverse();
+  for (var i = 0; i < rev.length; i++) {
+    var r = rev[i];
+    html += '<div class="round-card" onclick="viewRound(\'' + r.id + '\')">' +
+      '<div><div class="round-card-name">' + r.name + '</div><div class="round-card-date">' + r.date + '</div></div>' +
+      '<div><div class="round-card-num">' + shotTotal(r) + '</div><div class="round-card-lbl">shots lost</div></div>' +
+      '</div>';
+  }
+  el.innerHTML = html;
+}
+
+/* ── NEW ROUND ── */
+function startRound() {
+  var name = document.getElementById('round-name-input').value.trim() || 'Unnamed Round';
+  var rawDate = document.getElementById('round-date-input').value;
+  var date;
+  var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var days   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  if (rawDate) {
+    var parts = rawDate.split('-');
+    var y = parseInt(parts[0], 10), m = parseInt(parts[1], 10), d = parseInt(parts[2], 10);
+    var dt = new Date(y, m - 1, d);
+    date = days[dt.getDay()] + ' ' + d + ' ' + months[m - 1] + ' ' + y;
+  } else {
+    var dt = new Date();
+    date = days[dt.getDay()] + ' ' + dt.getDate() + ' ' + months[dt.getMonth()] + ' ' + dt.getFullYear();
+  }
+  var holes = [];
+  for (var i = 0; i < 18; i++) holes.push([]);
+  cur = { id: String(Date.now()), name: name, date: date, holes: holes };
+  holeIdx = 0;
+  document.getElementById('round-name-input').value = '';
+  showScreen('screen-hole');
+  renderHole();
+}
+
+/* ── HOLE ── */
+function renderHole() {
+  document.getElementById('hole-round-name').textContent = cur.name;
+  document.getElementById('hole-sub').textContent = 'Hole ' + (holeIdx + 1) + ' of 18';
+  document.getElementById('hole-num').textContent = holeIdx + 1;
+
+  var pips = '';
+  for (var i = 0; i < 18; i++) {
+    var cls = i < holeIdx ? 'done' : i === holeIdx ? 'current' : '';
+    pips += '<div class="progress-pip ' + cls + '"></div>';
+  }
+  document.getElementById('progress-pips').innerHTML = pips;
+
+  var sel = cur.holes[holeIdx] || [];
+  var allItems = REASONS.slice();
+  allItems.push({ id: NONE_ID, label: 'None', isNone: true });
+
+  var grid = '';
+  for (var i = 0; i < allItems.length; i++) {
+    var r = allItems[i];
+    var on = sel.indexOf(r.id) !== -1;
+    var cls = 'reason-btn' + (on ? ' selected' : '') + (r.isNone ? ' none-btn' : '');
+    grid += '<div class="' + cls + '" onclick="toggleReason(\'' + r.id + '\')">' +
+      '<div class="r-label">' + r.label + '</div>' +
+      (on ? '<div class="r-tick">✓</div>' : '') +
+      '</div>';
+  }
+  document.getElementById('reasons-grid').innerHTML = grid;
+
+  document.getElementById('btn-prev').style.display = holeIdx > 0 ? 'block' : 'none';
+  document.getElementById('btn-next').textContent = holeIdx === 17 ? 'Finish Round ✓' : 'Next Hole →';
+}
+
+function toggleReason(id) {
+  var h = cur.holes[holeIdx];
+  if (id === NONE_ID) {
+    cur.holes[holeIdx] = h.indexOf(NONE_ID) !== -1 ? [] : [NONE_ID];
+  } else {
+    var ni = h.indexOf(NONE_ID); if (ni !== -1) h.splice(ni, 1);
+    var idx = h.indexOf(id); if (idx === -1) h.push(id); else h.splice(idx, 1);
+  }
+  renderHole();
+}
+
+function nextHole() { if (holeIdx === 17) finishRound(); else { holeIdx++; renderHole(); } }
+function prevHole() { if (holeIdx > 0) { holeIdx--; renderHole(); } }
+
+function confirmLeave() {
+  showModal('Leave Round', 'Leave this round? Your progress will be lost.', 'Leave', function() {
+    cur = null; showScreen('screen-home');
+  });
+}
+
+function finishRound() {
+  rounds.push(cur); save();
+  viewId = cur.id; cur = null;
+  renderHome(); renderSummary(viewId);
+  showScreen('screen-summary');
+}
+
+/* ── SWIPE ── */
+var swipeStartX = 0, swipeStartY = 0, swiping = false;
+document.addEventListener('touchstart', function(e) {
+  var grid = document.getElementById('reasons-grid');
+  if (grid && grid.contains(e.target)) return;
+  swipeStartX = e.touches[0].clientX;
+  swipeStartY = e.touches[0].clientY;
+  swiping = true;
+}, { passive: true });
+document.addEventListener('touchend', function(e) {
+  if (!swiping || !cur) { swiping = false; return; }
+  swiping = false;
+  var dx = e.changedTouches[0].clientX - swipeStartX;
+  var dy = e.changedTouches[0].clientY - swipeStartY;
+  if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  if (dx < 0) nextHole(); else prevHole();
+}, { passive: true });
+
+/* ── SUMMARY ── */
+function viewRound(id) { viewId = id; renderSummary(id); showScreen('screen-summary'); }
+
+function renderSummary(id) {
+  var r = null;
+  for (var i = 0; i < rounds.length; i++) { if (rounds[i].id === id) { r = rounds[i]; break; } }
+  if (!r) return;
+  document.getElementById('sum-title').textContent = r.name;
+  document.getElementById('sum-date').textContent = r.date;
+  document.getElementById('sum-total').textContent = shotTotal(r);
+
+  var counts = {};
+  for (var i = 0; i < REASONS.length; i++) counts[REASONS[i].id] = 0;
+  for (var i = 0; i < r.holes.length; i++) {
+    var h = r.holes[i] || [];
+    for (var j = 0; j < h.length; j++) { if (h[j] !== NONE_ID && counts[h[j]] !== undefined) counts[h[j]]++; }
+  }
+  var maxC = 1;
+  for (var k in counts) { if (counts[k] > maxC) maxC = counts[k]; }
+
+  var active = REASONS.filter(function(x) { return counts[x.id] > 0; });
+  active.sort(function(a,b) { return counts[b.id] - counts[a.id]; });
+  var barsHtml = '';
+  for (var i = 0; i < active.length; i++) {
+    var x = active[i];
+    barsHtml += '<div class="bar-item"><div class="bar-top"><span class="bar-name">' + x.label + '</span><span class="bar-count">' + counts[x.id] + '</span></div>' +
+      '<div class="bar-track"><div class="bar-fill" style="width:' + Math.round(counts[x.id]/maxC*100) + '%"></div></div></div>';
+  }
+  document.getElementById('sum-bars').innerHTML = barsHtml || '<div style="padding:8px 0 16px;color:var(--text-light);font-size:13px;">No shots lost — clean round! 🎉</div>';
+
+  var bdHtml = '';
+  for (var i = 0; i < r.holes.length; i++) {
+    var h = r.holes[i] || [];
+    var reasons = h.filter(function(x) { return x !== NONE_ID; });
+    var hasNone = h.indexOf(NONE_ID) !== -1;
+    var tags = '';
+    if (reasons.length) {
+      for (var j = 0; j < reasons.length; j++) {
+        var rx = null;
+        for (var k = 0; k < REASONS.length; k++) { if (REASONS[k].id === reasons[j]) { rx = REASONS[k]; break; } }
+        if (rx) tags += '<span class="bd-tag">' + rx.label + '</span>';
+      }
+    } else if (hasNone) {
+      tags = '<span class="bd-tag none-tag">None</span>';
+    } else {
+      tags = '<span class="bd-clean">—</span>';
+    }
+    bdHtml += '<div class="bd-item"><div class="bd-num">' + (i+1) + '</div><div class="bd-tags">' + tags + '</div></div>';
+  }
+  document.getElementById('sum-breakdown').innerHTML = bdHtml;
+}
+
+function deleteRound() {
+  showModal('Delete Round', 'Delete this round permanently? This cannot be undone.', 'Delete', function() {
+    var newRounds = [];
+    for (var i = 0; i < rounds.length; i++) { if (rounds[i].id !== viewId) newRounds.push(rounds[i]); }
+    rounds = newRounds; save(); renderHome(); showScreen('screen-home');
+  });
+}
+
+/* ── TRENDS ── */
+function showTrends() { renderTrends(); showScreen('screen-trends'); }
+
+function renderTrends() {
+  var sub = rounds.length === 0 ? 'No rounds yet' : rounds.length === 1 ? '1 round' : rounds.length + ' rounds';
+  document.getElementById('trends-sub').textContent = sub;
+
+  var counts = {};
+  for (var i = 0; i < REASONS.length; i++) counts[REASONS[i].id] = 0;
+  for (var i = 0; i < rounds.length; i++) {
+    for (var j = 0; j < rounds[i].holes.length; j++) {
+      var h = rounds[i].holes[j] || [];
+      for (var k = 0; k < h.length; k++) { if (h[k] !== NONE_ID && counts[h[k]] !== undefined) counts[h[k]]++; }
+    }
+  }
+  var maxC = 1;
+  for (var k in counts) { if (counts[k] > maxC) maxC = counts[k]; }
+
+  if (!rounds.length) {
+    document.getElementById('trends-overall').innerHTML = '<div style="color:var(--text-light);font-size:13px;padding-bottom:16px;">Play some rounds to see patterns here.</div>';
+  } else {
+    var sorted = REASONS.slice().sort(function(a,b){ return counts[b.id]-counts[a.id]; });
+    var html = '';
+    for (var i = 0; i < sorted.length; i++) {
+      var x = sorted[i];
+      html += '<div class="bar-item"><div class="bar-top"><span class="bar-name">' + x.label + '</span><span class="bar-count">' + counts[x.id] + '</span></div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + Math.round(counts[x.id]/maxC*100) + '%"></div></div></div>';
+    }
+    document.getElementById('trends-overall').innerHTML = html;
+  }
+
+  // Round history
+  var roundsEl = document.getElementById('trends-rounds');
+  if (!rounds.length) { roundsEl.innerHTML = '<div style="color:var(--text-light);font-size:13px;">No rounds yet.</div>'; return; }
+  var rev = rounds.slice().reverse();
+  var html = '';
+  for (var i = 0; i < rev.length; i++) {
+    var r = rev[i];
+    var rc = {};
+    for (var ri = 0; ri < REASONS.length; ri++) rc[REASONS[ri].id] = 0;
+    for (var j = 0; j < r.holes.length; j++) {
+      var h = r.holes[j] || [];
+      for (var k = 0; k < h.length; k++) { if (h[k] !== NONE_ID && rc[h[k]] !== undefined) rc[h[k]]++; }
+    }
+    var mx = 1; for (var k in rc) { if (rc[k] > mx) mx = rc[k]; }
+    var active = REASONS.filter(function(x){ return rc[x.id]>0; }).sort(function(a,b){ return rc[b.id]-rc[a.id]; }).slice(0,4);
+    var bars = '';
+    for (var bi = 0; bi < active.length; bi++) {
+      var x = active[bi];
+      bars += '<div class="mini-bar-row"><div class="mini-label">' + x.label + '</div>' +
+        '<div class="mini-track"><div class="mini-fill" style="width:' + Math.round(rc[x.id]/mx*100) + '%"></div></div>' +
+        '<div class="mini-count">' + rc[x.id] + '</div></div>';
+    }
+    html += '<div class="trend-card" onclick="viewRound(\'' + r.id + '\')">' +
+      '<div class="trend-date">' + r.date + '</div>' +
+      '<div class="trend-name">' + r.name + ' — <span>' + shotTotal(r) + ' shots lost</span></div>' +
+      (bars || '<div style="font-size:12px;color:var(--text-light);">No shots lost logged</div>') +
+      '</div>';
+  }
+  roundsEl.innerHTML = html;
+}
+
+/* ── MODAL ── */
+function showModal(title, body, confirmLabel, onConfirm) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').textContent = body;
+  document.getElementById('modal-confirm-btn').textContent = confirmLabel;
+  modalCallback = onConfirm;
+  document.getElementById('modal-overlay').style.display = 'flex';
+}
+function closeModal() {
+  document.getElementById('modal-overlay').style.display = 'none';
+  modalCallback = null;
+}
+document.getElementById('modal-confirm-btn').addEventListener('click', function() {
+  if (modalCallback) modalCallback();
+  closeModal();
+});
+
+// Expose functions needed by inline onclick handlers
+window.showScreen    = showScreen;
+window.startRound    = startRound;
+window.toggleReason  = toggleReason;
+window.nextHole      = nextHole;
+window.prevHole      = prevHole;
+window.confirmLeave  = confirmLeave;
+window.viewRound     = viewRound;
+window.deleteRound   = deleteRound;
+window.showTrends    = showTrends;
+window.closeModal    = closeModal;
+
+}); // end DOMContentLoaded
+</script>
+
+</body>
+</html>
